@@ -299,6 +299,7 @@ td.wrap2{white-space:normal;min-width:160px;max-width:220px}
           <div class="tools">
             <select id="tkSort" aria-label="Ordenar"><option value="minha">Minha ordem</option><option value="data">Por data</option><option value="estrela">Com estrela primeiro</option><option value="titulo">Por título</option></select>
             <select id="tkResp" aria-label="Responsável"></select>
+            <button class="btn" id="pdf_tarefas" type="button" title="Baixar em PDF as tarefas desta visão, com a ordem e o filtro atuais">PDF</button>
             <span class="tk-menu"><button class="btn" id="tkMenuBtn" type="button" aria-haspopup="true" aria-expanded="false" title="Mais ações da lista">⋯</button>
               <div class="tk-pop" id="tkPop" hidden><button type="button" data-m="ren">Renomear lista</button><button type="button" data-m="clr">Excluir todas as tarefas concluídas</button><button type="button" data-m="del">Excluir lista</button></div></span>
           </div>
@@ -308,7 +309,7 @@ td.wrap2{white-space:normal;min-width:160px;max-width:220px}
           <form class="tk-add" id="tkAdd" autocomplete="off"><span class="plus" aria-hidden="true">+</span><input id="tkNew" placeholder="Adicionar uma tarefa" aria-label="Nova tarefa" maxlength="300"><input id="tkNewDate" type="date" aria-label="Data da nova tarefa" title="Data (opcional)"><button class="btn primary" type="submit">Adicionar</button></form>
           <div id="tkList"></div>
         </div>
-        <p class="note">Clique no círculo para concluir e na estrela para destacar. Clique na tarefa para abrir os detalhes: data, repetição, responsável, bem vinculado e subtarefas. Uma tarefa que se repete gera a próxima sozinha quando é concluída. Em "Minha ordem", arraste as tarefas para mudar a posição. As tarefas com data aparecem também no Painel, em Próximos vencimentos, e as alterações ficam no Histórico.</p>
+        <p class="note">Clique no círculo para concluir e na estrela para destacar. Clique na tarefa para abrir os detalhes: data, repetição, responsável, bem vinculado e subtarefas. Uma tarefa que se repete gera a próxima sozinha quando é concluída. Em "Minha ordem", arraste as tarefas para mudar a posição. O botão PDF baixa as tarefas desta visão, na ordem e com o filtro atuais. As tarefas com data aparecem também no Painel, em Próximos vencimentos, e as alterações ficam no Histórico.</p>
       </div>
     </div>
   </section>
@@ -715,7 +716,27 @@ const EXP={
 const FLAB={tipo:"Tipo",tit:"Titular",st:"Situação",ano:"Exercício",mun:"Município",cat:"Categoria",seg:"Seguradora",usu:"Usuário",cad:"Cadastro",acao:"Ação",per:"Período","iptu.st":"Status"};
 const NUMT=["money","num","pct"];
 const fmtX=(t,v)=>v==null||v===""?"":t==="money"?brl(v):t==="pct"?pctf(v):t==="date"?dBR(v):t==="datetime"?quando(v):String(v);
+function tkExpData(){
+  const lista=tkLista(TK.sel),base=TK.tarefas.filter(tkNaVista),pv=base.filter(t=>!t.concluida),ids=new Set(pv.map(t=>t.id));
+  const list=[];tkGroups(pv.filter(t=>!t.paiId||!ids.has(t.paiId)).sort(tkCmp)).forEach(([,l])=>l.forEach(t=>{list.push({t});tkSubs(t).filter(x=>ids.has(x.id)).forEach(x=>list.push({t:x,sub:1}))}));
+  const done=base.filter(t=>t.concluida).sort((a,b)=>(a.concluidaEm||"")<(b.concluidaEm||"")?1:-1);done.forEach(t=>list.push({t}));
+  const sit=t=>t.concluida?"Concluída":t.data&&t.data<TODAY?"Atrasada":"Pendente";
+  const cols=[{h:"Tarefa",v:r=>(r.sub?"      - ":"")+r.t.titulo+(r.t.paiId&&!r.sub?" (subtarefa de "+((tkTask(r.t.paiId)||{}).titulo||"")+")":"")+(r.t.detalhes?"\n"+(r.sub?"        ":"")+r.t.detalhes:""),w:80}];
+  if(!lista&&TK.listas.length>1)cols.push({h:"Lista",v:r=>(tkLista(r.t.listaId)||{}).nome||"",w:28});
+  cols.push({h:"Data",t:"date",v:r=>r.t.data,w:20},{h:"Situação",v:r=>sit(r.t),w:20},{h:"Responsável",v:r=>r.t.responsavel,w:40},
+    {h:"Bem vinculado",v:r=>bn(r.t.bemId)},{h:"Repetição",v:r=>tkRepTxt(r.t),w:24},{h:"Estrela",v:r=>r.t.estrela?"Sim":"",w:12},
+    {h:"Concluída em",t:"date",v:r=>r.t.concluida&&r.t.concluidaEm?r.t.concluidaEm.slice(0,10):"",w:20});
+  const ROT={minha:"Minha ordem",data:"Por data",estrela:"Com estrela primeiro",titulo:"Por título"},f=[];
+  f.push(lista?"Lista: "+lista.nome:TK.sel==="estrela"?"Somente com estrela":"Todas as listas");
+  if(TK.resp)f.push("Responsável: "+(TK.resp==="__eu"?"minhas tarefas ("+TK.me+")":TK.resp==="__sem"?"sem responsável":TK.resp));
+  f.push("Ordem: "+ROT[TK.sort]);
+  const atr=pv.filter(t=>t.data&&t.data<TODAY).length;
+  return{titulo:"Relatório de tarefas",cols,list,hasTot:false,filtros:f.join("  ·  "),
+    resumo:`Pendentes: ${pv.length}   ·   Atrasadas: ${atr}   ·   Concluídas: ${done.length}`,gerado:quando(new Date().toISOString()),usuario:$("who").textContent||"",
+    arquivo:`gestao-patrimonial_tarefas_${TODAY}`};
+}
 function expData(k){
+  if(k==="tarefas")return tkExpData();
   const v=V[k],E=EXP[k],list=viewList(k),f=[];
   const q=$("q_"+k).value.trim();if(q)f.push(`Busca: "${q}"`);
   v.filters.forEach(x=>{const s=$("f_"+k+"_"+x.k);if(s.value)f.push((FLAB[k+"."+x.k]||FLAB[x.k]||"Filtro")+": "+s.options[s.selectedIndex].text)});
@@ -730,7 +751,7 @@ const LIBS={pdf:["https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js
 const libP={};
 function loadScript(u){return libP[u]||(libP[u]=new Promise((ok,no)=>{const s=document.createElement("script");s.src=u;s.onload=ok;s.onerror=()=>{delete libP[u];s.remove();no(new Error("falha ao carregar "+u))};document.head.appendChild(s)}))}
 async function exportar(k,kind){
-  if(!loaded){toast("Aguarde os dados carregarem");return}
+  if(!loaded||(k==="tarefas"&&!TK.ok)){toast("Aguarde os dados carregarem");return}
   const b=$((kind==="pdf"?"pdf_":"xls_")+k),txt=b.textContent;b.disabled=true;b.textContent="Gerando…";
   try{for(const u of LIBS[kind])await loadScript(u);
     if(kind==="pdf")makePdf(k);else makeXls(k);
@@ -750,7 +771,7 @@ function makePdf(k){
   let y=28;const fl=doc.splitTextToSize(pdfTxt("Filtros: "+X.filtros),W-2*M);doc.text(fl,M,y);y+=fl.length*3.9;
   if(X.resumo){doc.setTextColor(28,36,32);const rs=doc.splitTextToSize(X.resumo,W-2*M);doc.text(rs,M,y);y+=rs.length*3.9}
   doc.setDrawColor(221,226,220);doc.line(M,y,W-M,y);
-  const RUIM=["Atrasado","Vencido","Sem seguro","Contestado","Exclusão"],ALERTA=["Renovar","Pendente","À venda"];
+  const RUIM=["Atrasado","Atrasada","Vencido","Sem seguro","Contestado","Exclusão"],ALERTA=["Renovar","Pendente","À venda"];
   doc.autoTable({startY:y+3,margin:{left:M,right:M,bottom:14},
     head:[cols.map(c=>c.h)],
     body:X.list.length?X.list.map(r=>cols.map(c=>pdfTxt(fmtX(c.t,c.v(r))))):[[{content:"Nenhum registro com esses filtros.",colSpan:cols.length}]],
@@ -963,6 +984,7 @@ async function tkRecarrega(){try{await loadTarefas()}catch(e){}try{await loadLog
 $("tkNav").addEventListener("click",e=>{const b=e.target.closest("[data-sel]");if(!b)return;TK.sel=b.dataset.sel;tkPrefs();$("tkConf").hidden=true;$("tkRen").hidden=true;$("tkTitle").hidden=false;renderTarefas()});
 $("tkSort").addEventListener("change",e=>{TK.sort=e.target.value;tkPrefs();renderTarefas()});
 $("tkResp").addEventListener("change",e=>{TK.resp=e.target.value;tkPrefs();renderTarefas()});
+$("pdf_tarefas").onclick=()=>exportar("tarefas","pdf");
 $("tkNovaBtn").onclick=()=>{if(TK.ok)openTarefa(null,TK.sel==="estrela"?{estrela:true}:null)};
 $("tkAdd").addEventListener("submit",async e=>{
   e.preventDefault();if(!TK.ok)return;const ti=$("tkNew").value.trim();if(!ti){$("tkNew").focus();return}
