@@ -135,6 +135,21 @@ td.mud{white-space:normal;min-width:260px;max-width:440px;font-size:13px}
 .actions{padding:12px 20px;border-top:1px solid var(--line);display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;align-items:center}
 .actions .left{margin-right:auto}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:8px 16px;border-radius:6px;z-index:30;font-size:13px;max-width:calc(100% - 32px)}
+/* documentos */
+.doc-up{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;padding:10px;border:1.5px dashed var(--line);border-radius:8px;background:var(--bg)}
+.doc-up.over{border-color:var(--accent);background:var(--accent-soft)}
+.doc-up select,.doc-up input:not([type=file]){padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--surface);min-width:0;flex:1 1 150px;font-size:13px}
+.doc-pick{cursor:pointer;flex:none}
+.doc-hint{flex:1 1 100%;font-size:12px}
+.doc{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:6px 2px;border-bottom:1px solid var(--line)}
+.doc:last-child{border-bottom:0}
+.doc-ic{font-family:var(--f-mono);font-size:10.5px;min-width:38px;text-align:center;margin:0}
+.doc-n{display:flex;flex-direction:column;gap:1px;min-width:0;border:0;background:none;text-align:left;cursor:pointer;padding:2px 0;color:inherit}
+.doc-n .t{font-weight:500;overflow-wrap:anywhere;color:var(--accent)}
+.doc-n:hover .t{text-decoration:underline}
+.doc-n small{color:var(--muted);font-size:12px;overflow-wrap:anywhere}
+.doc-b{display:flex;gap:4px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+@media (max-width:520px){.doc{grid-template-columns:auto minmax(0,1fr)}.doc-b{grid-column:2;justify-content:flex-start}}
 /* tarefas */
 .tk{display:grid;grid-template-columns:232px minmax(0,1fr);gap:20px;align-items:start}
 .tk-side{display:flex;flex-direction:column;gap:2px;position:sticky;top:12px;min-width:0}
@@ -371,10 +386,11 @@ const TONE={"Ativo":"ok","À venda":"warn","Vendido":"mute","Baixado":"mute","Pe
 const S={titulares:[],bens:[],iptu:[],seguros:[]};
 const KEYS=Object.keys(S);
 S.historico=[];
+const DOC={lista:[],ok:null,msg:""};
 const TK={listas:[],tarefas:[],usuarios:[],ok:null,msg:"",sel:"todas",sort:"minha",resp:"",done:false,me:""};
 try{const p=JSON.parse(localStorage.getItem("gp_tk")||"{}");["sel","sort","resp","done"].forEach(k=>{if(k in p)TK[k]=p[k]})}catch(e){}
 let sb=null,cur="painel",ed=null,loaded=false,loadMsg="Carregando…";
-const by=(k,id)=>(k==="tarefas"?TK.tarefas:k==="tlistas"?TK.listas:S[k]||[]).find(r=>r.id===id);
+const by=(k,id)=>(k==="tarefas"?TK.tarefas:k==="tlistas"?TK.listas:k==="documentos"?DOC.lista:S[k]||[]).find(r=>r.id===id);
 const bem=id=>by("bens",id);
 const tn=id=>(by("titulares",id)||{}).nome||"Sem titular";
 const bn=id=>(bem(id)||{}).nome||"";
@@ -513,7 +529,8 @@ const F={
     {k:"obs",l:"Valor atualizado / observações",area:1,full:1}]},
   tarefas:{t:"tarefa",fields:[{k:"titulo",l:"Título"},{k:"detalhes",l:"Detalhes"},{k:"data",l:"Data",date:1},{k:"listaId",l:"Lista",ref:"tlistas"},{k:"paiId",l:"Subtarefa de",ref:"tarefas"},
     {k:"concluida",l:"Concluída"},{k:"concluidaEm",l:"Concluída em",ts:1},{k:"estrela",l:"Com estrela"},{k:"responsavel",l:"Responsável"},{k:"bemId",l:"Bem vinculado",ref:"bens"},{k:"repetir",l:"Repetir",map:{"":"Não repete",dia:"Todo dia",semana:"Toda semana",mes:"Todo mês",ano:"Todo ano"}},{k:"repetirCada",l:"Repetir a cada"},{k:"criadoPor",l:"Criada por"}]},
-  tlistas:{t:"lista",fields:[{k:"nome",l:"Nome da lista"}]}
+  tlistas:{t:"lista",fields:[{k:"nome",l:"Nome da lista"}]},
+  documentos:{t:"documento",fields:[{k:"nome",l:"Arquivo"},{k:"bemId",l:"Bem",ref:"bens"},{k:"categoria",l:"Categoria"},{k:"descricao",l:"Descrição"},{k:"tamanho",l:"Tamanho",bytes:1},{k:"tipo",l:"Tipo do arquivo"},{k:"criadoPor",l:"Enviado por"}]}
 };
 
 // banco de dados (Supabase): tabela e colunas de cada cadastro
@@ -523,7 +540,8 @@ const T={
   iptu:["gp_iptu",{bemId:"bem_id",ano:"ano",venc:"venc",valor:"valor",itbi:"itbi",taxas:"taxas",status:"status",dataPag:"data_pag",valorPag:"valor_pag",obs:"obs"}],
   seguros:["gp_seguros",{produto:"produto",bemId:"bem_id",categoria:"categoria",status:"status",seguradora:"seguradora",corretor:"corretor",apolice:"apolice",premio:"premio",segurado:"segurado",pagamento:"pagamento",vigIni:"vig_ini",vigFim:"vig_fim",alerta:"alerta",obs:"obs"}],
   tarefas:["gp_tarefas",{titulo:"titulo",detalhes:"detalhes",data:"data",listaId:"lista_id",paiId:"pai_id",concluida:"concluida",concluidaEm:"concluida_em",estrela:"estrela",responsavel:"responsavel",bemId:"bem_id",repetir:"repetir",repetirCada:"repetir_cada",criadoPor:"criado_por"}],
-  tlistas:["gp_tarefa_listas",{nome:"nome"}]
+  tlistas:["gp_tarefa_listas",{nome:"nome"}],
+  documentos:["gp_documentos",{nome:"nome",bemId:"bem_id",categoria:"categoria",descricao:"descricao",tamanho:"tamanho",tipo:"tipo",criadoPor:"criado_por"}]
 };
 const fld=(ent,k)=>F[ent].fields.find(f=>f.k===k)||{};
 function fromDb(ent,r){const o={id:r.id},m=T[ent][1];for(const k in m){const v=r[m[k]],f=fld(ent,k);o[k]=f.money||f.num?(+v||0):(v??"")}return o}
@@ -534,7 +552,7 @@ async function load(ent){
   S[ent]=data.map(r=>fromDb(ent,r));
 }
 async function loadAll(){
-  try{await Promise.all(KEYS.map(load));loaded=true;try{await loadLog()}catch(e){logOk=false}try{await loadTarefas()}catch(e){TK.ok=false;TK.msg="Erro ao carregar as tarefas."}}
+  try{await Promise.all(KEYS.map(load));loaded=true;try{await loadLog()}catch(e){logOk=false}try{await loadTarefas()}catch(e){TK.ok=false;TK.msg="Erro ao carregar as tarefas."}try{await loadDocs()}catch(e){DOC.ok=false;DOC.msg="Erro ao carregar os documentos."}}
   catch(e){loaded=false;loadMsg=e.code==="PGRST205"||e.code==="42P01"?"As tabelas deste sistema ainda não existem no Supabase. Rode o arquivo banco.sql no SQL Editor do projeto.":"Erro ao carregar: "+(e.message||e.code)}
   render();
 }
@@ -547,10 +565,10 @@ function errMsg(e,ent){
 }
 
 // histórico de alterações: tabela gp_log, gravada pelo próprio banco a cada inclusão, alteração ou exclusão
-const LOG_ENT={gp_titulares:"titulares",gp_bens:"bens",gp_iptu:"iptu",gp_seguros:"seguros",gp_tarefas:"tarefas",gp_tarefa_listas:"tlistas"};
-const LOG_CAD={titulares:"Titulares",bens:"Bens",iptu:"IPTU",seguros:"Seguros",tarefas:"Tarefas",tlistas:"Listas de tarefas"};
+const LOG_ENT={gp_titulares:"titulares",gp_bens:"bens",gp_iptu:"iptu",gp_seguros:"seguros",gp_tarefas:"tarefas",gp_tarefa_listas:"tlistas",gp_documentos:"documentos"};
+const LOG_CAD={titulares:"Titulares",bens:"Bens",iptu:"IPTU",seguros:"Seguros",tarefas:"Tarefas",tlistas:"Listas de tarefas",documentos:"Documentos"};
 const ACAO_TONE={"Inclusão":"ok","Alteração":"acc","Exclusão":"bad"};
-const LOG_SKIP=["id","criado_em","origem","ordem"];
+const LOG_SKIP=["id","criado_em","origem","ordem","caminho"];
 let logOk=null,logRec=null;
 const quando=s=>{const d=new Date(s);return d.toLocaleDateString("pt-BR")+" "+d.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})};
 const logDias=r=>-days(iso(new Date(r.em)));
@@ -563,6 +581,7 @@ function fmtVal(ent,col,v){
   const i=colInfo(ent,col);if(!i)return String(v);const f=i.f;
   if(f.ts)return quando(v);
   if(f.map)return f.map[v]||String(v);
+  if(f.bytes)return docTam(+v||0);
   if(f.ref==="tlistas"){const l=by("tlistas",v);return l?l.nome:"(lista excluída)"}
   if(f.ref==="tarefas"){const t=by("tarefas",v);return t?t.titulo:"(tarefa excluída)"}
   if(f.money)return money(v);
@@ -1145,6 +1164,88 @@ function tkAskDel(){
     toast("Tarefa excluída");closeForm();await tkRecarrega()};
 }
 
+// ===== documentos dos bens: arquivos no Storage (pasta privada gp-documentos) + ficha em gp_documentos =====
+const BUCKET="gp-documentos",DOC_MAX=25*1024*1024;
+const DOC_CATS=["Escritura / matrícula","Certidão","IPTU","Seguro","Contrato","Nota fiscal / recibo","Laudo / avaliação","Documento do veículo","Foto","Outros"];
+const docFrom=r=>({id:r.id,bemId:r.bem_id||"",nome:r.nome||"",categoria:r.categoria||"",descricao:r.descricao||"",caminho:r.caminho||"",tamanho:+r.tamanho||0,tipo:r.tipo||"",criadoEm:r.criado_em||"",criadoPor:r.criado_por||""});
+async function loadDocs(){
+  const r=await sb.from("gp_documentos").select("*");
+  if(r.error){DOC.ok=false;DOC.msg=r.error.code==="PGRST205"||r.error.code==="42P01"?"O repositório de documentos ainda não foi instalado no banco (arquivo documentos.sql).":"Erro ao carregar os documentos: "+(r.error.message||r.error.code);return}
+  DOC.ok=true;DOC.lista=(r.data||[]).map(docFrom);
+}
+let rtDoc;function reloadDocs(){clearTimeout(rtDoc);rtDoc=setTimeout(async()=>{try{await loadDocs();if(ed&&ed.ent==="bens"&&ed.row)docDraw(ed.row.id);render()}catch(e){}},300)}
+const docsDe=bemId=>DOC.lista.filter(d=>d.bemId===bemId).sort((a,b)=>(a.criadoEm<b.criadoEm?1:-1));
+function docTam(n){return n<1024?n+" B":n<1048576?Math.round(n/1024)+" KB":(n/1048576).toFixed(1).replace(".",",")+" MB"}
+function docSigla(d){const x=(d.nome.split(".").pop()||"").toLowerCase();
+  if(d.tipo==="application/pdf"||x==="pdf")return["PDF","bad"];
+  if(/^image\//.test(d.tipo)||/^(jpe?g|png|gif|webp|heic|bmp)$/.test(x))return["IMG","acc"];
+  if(/^(xlsx?|csv|ods)$/.test(x))return["XLS","ok"];
+  if(/^(docx?|odt|rtf|txt)$/.test(x))return["DOC","acc"];
+  return[(x||"ARQ").slice(0,4).toUpperCase(),"mute"];
+}
+const docSafe=n=>(n.normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^\w.\-]+/g,"_").replace(/_+/g,"_")||"arquivo").slice(-80);
+function docDraw(bemId){
+  const box=$("docBox");if(!box)return;
+  if(DOC.ok!==true){box.innerHTML=`<h4>Documentos deste bem</h4><p class="note">${esc(DOC.ok===false?DOC.msg:"Carregando os documentos…")}</p>`;return}
+  const l=docsDe(bemId),keep=$("docCat")?$("docCat").value:"";
+  box.innerHTML=`<h4>Documentos deste bem${l.length?` · ${l.length}`:""}</h4>
+    <div class="doc-up" id="docDrop">
+      <select id="docCat" aria-label="Categoria do documento">${DOC_CATS.map(c=>`<option${c===keep?" selected":""}>${esc(c)}</option>`).join("")}</select>
+      <input id="docDesc" placeholder="Descrição (opcional)" maxlength="200" aria-label="Descrição do documento">
+      <label class="btn sm primary doc-pick">+ Enviar arquivos<input type="file" id="docFile" multiple hidden></label>
+      <span class="note doc-hint" id="docSt">ou arraste os arquivos para cá · até 25 MB cada</span>
+    </div>`+
+    (l.map(d=>{const[s,t]=docSigla(d);return`<div class="doc" data-id="${esc(d.id)}">
+      <span class="doc-ic pill p-${t}">${esc(s)}</span>
+      <button type="button" class="doc-n" data-dact="abrir" title="Abrir ${esc(d.nome)}"><span class="t">${esc(d.nome)}</span>
+        <small>${[d.categoria,docTam(d.tamanho),d.criadoEm?dCurto(d.criadoEm.slice(0,10)):"",d.criadoPor?"por "+tkQuem(d.criadoPor):""].filter(Boolean).map(esc).join(" · ")}</small>${d.descricao?`<small class="doc-desc">${esc(d.descricao)}</small>`:""}</button>
+      <span class="doc-b"><button type="button" class="btn sm" data-dact="baixar">Baixar</button><button type="button" class="btn sm" data-dact="del" title="Excluir este documento">Excluir</button></span></div>`}).join("")||'<p class="note">Nenhum documento deste bem. Envie a escritura, a matrícula, carnês, apólices, notas fiscais ou fotos.</p>');
+}
+async function docEnviar(files){
+  if(!ed||ed.ent!=="bens"||!ed.row||!files.length)return;
+  if(DOC.ok!==true){toast(DOC.msg||"Aguarde os documentos carregarem");return}
+  const bemId=ed.row.id,cat=$("docCat").value,desc=$("docDesc").value.trim(),st=$("docSt");let ok=0;
+  $("docFile").disabled=true;
+  for(const[i,f]of[...files].entries()){
+    if(f.size>DOC_MAX){toast(`${f.name} tem mais de 25 MB e não foi enviado`);continue}
+    if(st)st.textContent=`Enviando ${f.name} (${i+1} de ${files.length})…`;
+    const id=tkUid(),path=`${bemId}/${id}-${docSafe(f.name)}`;
+    const up=await sb.storage.from(BUCKET).upload(path,f,{contentType:f.type||"application/octet-stream",upsert:false});
+    if(up.error){toast(`Não foi possível enviar ${f.name}: ${up.error.message||up.error.error||"erro"}`);continue}
+    const row={id,bem_id:bemId,nome:f.name,categoria:cat,descricao:desc,caminho:path,tamanho:f.size,tipo:f.type||""};
+    const r=await sb.from("gp_documentos").insert(row);
+    if(r.error){await sb.storage.from(BUCKET).remove([path]);toast(errMsg(r.error,"documentos"));continue}
+    DOC.lista.push(docFrom({...row,criado_em:new Date().toISOString(),criado_por:TK.me}));ok++;
+  }
+  if(!ed||!ed.row||ed.row.id!==bemId)return;
+  docDraw(bemId);
+  if(ok){toast(ok>1?`${ok} documentos enviados`:"Documento enviado");$("docCat").value=cat}
+}
+async function docUrl(d,baixar){
+  const r=await sb.storage.from(BUCKET).createSignedUrl(d.caminho,120,baixar?{download:d.nome}:undefined);
+  if(r.error||!r.data){toast("Não foi possível abrir o arquivo: "+((r.error&&r.error.message)||"erro"));return null}
+  return r.data.signedUrl;
+}
+async function docClick(e){
+  const b=e.target.closest("[data-dact]");if(!b)return;
+  const d=DOC.lista.find(x=>x.id===b.closest(".doc").dataset.id);if(!d)return;
+  const act=b.dataset.dact;
+  if(act==="abrir"){const w=window.open("","_blank");const u=await docUrl(d,false);if(!u){if(w)w.close();return}if(w)w.location.href=u;else location.href=u}
+  else if(act==="baixar"){const u=await docUrl(d,true);if(!u)return;const a=document.createElement("a");a.href=u;a.download=d.nome;document.body.appendChild(a);a.click();a.remove()}
+  else if(act==="del"){b.parentElement.innerHTML=`<span class="note">Excluir?</span><button type="button" class="btn sm danger" data-dact="sim">Sim</button><button type="button" class="btn sm" data-dact="nao">Não</button>`}
+  else if(act==="nao")docDraw(d.bemId);
+  else if(act==="sim"){b.disabled=true;
+    const s=await sb.storage.from(BUCKET).remove([d.caminho]);
+    if(s.error){toast("Não foi possível excluir o arquivo: "+(s.error.message||"erro"));docDraw(d.bemId);return}
+    const r=await sb.from("gp_documentos").delete().eq("id",d.id);
+    if(r.error){toast(errMsg(r.error,"documentos"));docDraw(d.bemId);return}
+    DOC.lista=DOC.lista.filter(x=>x!==d);docDraw(d.bemId);toast("Documento excluído");try{await loadLog()}catch(x){}render()}
+}
+$("frm").addEventListener("change",e=>{if(e.target.id==="docFile"){const f=[...e.target.files];e.target.value="";docEnviar(f)}});
+$("frm").addEventListener("dragover",e=>{const z=e.target.closest("#docBox");if(!z||!e.dataTransfer||![...e.dataTransfer.types].includes("Files"))return;e.preventDefault();$("docDrop").classList.add("over")});
+$("frm").addEventListener("dragleave",e=>{const z=$("docDrop");if(z&&!e.relatedTarget?.closest?.("#docBox"))z.classList.remove("over")});
+$("frm").addEventListener("drop",e=>{const z=e.target.closest("#docBox");if(!z||!e.dataTransfer||!e.dataTransfer.files.length)return;e.preventDefault();$("docDrop").classList.remove("over");docEnviar([...e.dataTransfer.files])});
+
 // navegação
 const NAMES=["painel","bens","iptu","seguros","titulares","tarefas","historico"];
 function route(n){
@@ -1187,10 +1288,12 @@ function linked(b){
   if(TK.ok){const tk=TK.tarefas.filter(t=>t.bemId===b.id).sort((x,y)=>(x.concluida-y.concluida)||((x.data||"9")<(y.data||"9")?-1:1));
     h+='<h4>Tarefas deste bem<button type="button" class="btn sm" data-new="tarefas">+ Tarefa</button></h4>'+
       (tk.map(t=>{const st=t.concluida?["concluída","mute"]:t.data&&t.data<TODAY?["atrasada","bad"]:["pendente","warn"];return row("tarefas",t,t.titulo+(t.data?" · "+dBR(t.data):"")+(t.responsavel?" · "+t.responsavel.split("@")[0]:""),null,pill(st[0],st[1]))}).join("")||'<p class="note">Nenhuma tarefa ligada a este bem.</p>')}
+  h+='<div id="docBox" class="docs"></div>';
   return h+"</div>";
 }
 function openForm(ent,row,preset){
   if(ent==="tarefas")return openTarefa(row,preset);
+  if(ent==="documentos"){if(!row){toast("Este documento foi excluído");return}openForm("bens",by("bens",row.bemId));const b=$("docBox");if(b)b.scrollIntoView({block:"start"});return}
   if(ent==="tlistas"){closeForm();if(row){TK.sel=row.id;tkPrefs()}location.hash="tarefas";route("tarefas");return}
   ed={ent,row:row||null};
   const sp=F[ent],d={...(row||preset||{})};
@@ -1206,6 +1309,7 @@ function openForm(ent,row,preset){
   if(ent==="bens"&&row)h+=linked(row);
   if(row)h+=auditHtml(ent,row);
   $("frm").innerHTML=h;
+  if(ent==="bens"&&row)docDraw(row.id);
   $("save").hidden=false;$("cancel").textContent="Cancelar";
   const fs=$("frm").querySelector("fieldset");
   if(ent==="iptu")fs.insertAdjacentHTML("beforeend",'<button type="button" class="btn" id="payAll" style="grid-column:1/-1">Marcar como pago (valor total)</button>');
@@ -1242,6 +1346,7 @@ $("frm").addEventListener("click",e=>{
   const n=e.target.closest("[data-new]"),l=e.target.closest(".lk"),id=e.target.id;
   if(id==="verHist"){const r=ed.row;showLogRec(T[ed.ent][0],r.id,r.nome||r.produto||r.titulo||(bn(r.bemId)+" · "+r.ano));return}
   if(ed&&ed.ent==="tarefas"&&tkFrmClick(e))return;
+  if(e.target.closest("[data-dact]")){docClick(e);return}
   if(id==="logOpen"||id==="logRecBtn"){const r=window._logSel,ent=LOG_ENT[r.tabela];if(id==="logOpen")openForm(ent,by(ent,r.registro));else showLogRec(r.tabela,r.registro,logNome(r));return}
   if(n){const b=ed.row,k=n.dataset.new;openForm(k,null,k==="iptu"||k==="tarefas"?{bemId:b.id}:{bemId:b.id,produto:b.nome,categoria:CATS.includes(b.tipo)?b.tipo:""})}
   else if(l)openForm(l.dataset.e,by(l.dataset.e,l.dataset.id));
@@ -1276,15 +1381,18 @@ function askDelete(){
   const{ent,row}=ed;let msg="Excluir mesmo?";
   if(ent==="titulares"){const n=S.bens.filter(b=>b.titularId===row.id).length;
     if(n){$("delBox").innerHTML=`<span class="note">Este titular tem ${pl(n,"bem","bens")}. Passe-os para outro titular antes de excluir.</span>`;return}}
-  if(ent==="bens"){const n=S.iptu.filter(r=>r.bemId===row.id).length,s=S.seguros.filter(r=>r.bemId===row.id).length;
-    if(n||s)msg=`Excluir o bem${n?" e "+pl(n,"lançamento","lançamentos")+" de IPTU":""}?${s?" Os seguros ligados a ele ficam sem vínculo.":""}`}
+  if(ent==="bens"){const n=S.iptu.filter(r=>r.bemId===row.id).length,s=S.seguros.filter(r=>r.bemId===row.id).length,dc=docsDe(row.id).length;
+    if(n||s||dc)msg=`Excluir o bem${n||dc?" e "+[n?pl(n,"lançamento","lançamentos")+" de IPTU":"",dc?pl(dc,"documento","documentos"):""].filter(Boolean).join(" e "):""}?${s?" Os seguros ligados a ele ficam sem vínculo.":""}`}
   $("delBox").innerHTML=`<span class="note">${msg} </span><button class="btn danger" id="delYes" type="button">Sim, excluir</button> <button class="btn" id="delNo" type="button">Não</button>`;
   $("delNo").onclick=()=>openForm(ent,row);
   $("delYes").onclick=async()=>{$("delYes").disabled=true;
+    if(ent==="bens"){const ps=docsDe(row.id).map(d=>d.caminho);if(ps.length){const r=await sb.storage.from(BUCKET).remove(ps);
+      if(r.error){toast("Não foi possível excluir os documentos do bem: "+(r.error.message||"erro"));if($("delYes"))$("delYes").disabled=false;return}}}
     const{error}=await sb.from(T[ent][0]).delete().eq("id",row.id);
     if(error){toast(errMsg(error,ent));if($("delYes"))$("delYes").disabled=false;return}
     toast("Registro excluído");closeForm();
     try{await Promise.all((ent==="bens"?["bens","iptu","seguros"]:[ent]).map(load))}catch(e){}
+    if(ent==="bens")try{await loadDocs()}catch(e){}
     try{await loadLog()}catch(e){}render()};
 }
 let tt;function toast(m){const t=$("toast");t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,3200)}
@@ -1296,7 +1404,7 @@ function show(which){["loginBox","cfgBox","app"].forEach(id=>$(id).hidden=id!==w
 async function start(session){
   if(!session){show("loginBox");return}
   show("app");$("who").textContent=session.user.email;TK.me=session.user.email;route();await loadAll();
-  if(!window._gprt){const ch=sb.channel("gp-rt");KEYS.forEach(k=>ch.on("postgres_changes",{event:"*",schema:"public",table:T[k][0]},()=>reload(k)));ch.on("postgres_changes",{event:"INSERT",schema:"public",table:"gp_log"},reloadLog);["gp_tarefas","gp_tarefa_listas"].forEach(t=>ch.on("postgres_changes",{event:"*",schema:"public",table:t},reloadTarefas));ch.subscribe();window._gprt=ch}
+  if(!window._gprt){const ch=sb.channel("gp-rt");KEYS.forEach(k=>ch.on("postgres_changes",{event:"*",schema:"public",table:T[k][0]},()=>reload(k)));ch.on("postgres_changes",{event:"INSERT",schema:"public",table:"gp_log"},reloadLog);["gp_tarefas","gp_tarefa_listas"].forEach(t=>ch.on("postgres_changes",{event:"*",schema:"public",table:t},reloadTarefas));ch.on("postgres_changes",{event:"*",schema:"public",table:"gp_documentos"},reloadDocs);ch.subscribe();window._gprt=ch}
 }
 const C=window.GP_CONFIG||{};
 if(!C.SUPABASE_URL||C.SUPABASE_URL.includes("COLE_AQUI")||!window.supabase){show("cfgBox")}
