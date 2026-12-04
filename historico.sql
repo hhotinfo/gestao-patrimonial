@@ -32,7 +32,7 @@ begin
       into v_old, v_new
       from jsonb_each(to_jsonb(new)) n
       join jsonb_each(to_jsonb(old)) o on o.key = n.key
-     where n.value is distinct from o.value;
+     where n.value is distinct from o.value and n.key <> 'ordem';  -- troca de posição na lista não conta
     if v_new is null then return null; end if;    -- salvou sem mudar nada: não registra
     v_row := to_jsonb(new);
   elsif tg_op = 'INSERT' then
@@ -41,7 +41,7 @@ begin
     v_old := to_jsonb(old); v_row := v_old;
   end if;
 
-  v_desc := coalesce(v_row->>'nome', v_row->>'produto', '');
+  v_desc := coalesce(v_row->>'nome', v_row->>'produto', v_row->>'titulo', '');
   if tg_table_name = 'gp_iptu' then
     select b.nome into v_desc from public.gp_bens b where b.id = (v_row->>'bem_id')::uuid;
     v_desc := coalesce(v_desc, 'Bem excluído') || ' · ' || coalesce(v_row->>'ano', '');
